@@ -98,6 +98,24 @@ func (s *server) handleRemoveFriend(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *server) handleSetFriendRemark(w http.ResponseWriter, r *http.Request) {
+	user := userFromContext(r.Context())
+	friendID := r.PathValue("friend_id")
+	var req struct {
+		Remark string `json:"remark"`
+	}
+	if err := decodeJSON(r, &req, false); err != nil {
+		writeError(w, err)
+		return
+	}
+	remark, err := s.app.Friend.SetFriendRemark(r.Context(), user, friendID, req.Remark)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"remark": remark})
+}
+
 func (s *server) handleCreateGroup(w http.ResponseWriter, r *http.Request) {
 	user := userFromContext(r.Context())
 	var req service.CreateGroupInput

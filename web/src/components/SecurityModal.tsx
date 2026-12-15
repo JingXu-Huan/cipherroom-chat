@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Bell,
   Check,
   Copy,
   Download,
@@ -14,6 +15,7 @@ import { cryptoService } from '../crypto';
 import { useAuthStore } from '../stores/useAuthStore';
 import { toast } from '../stores/useToastStore';
 import { copyToClipboard } from '../utils/format';
+import { notifications, type NotificationPermissionState } from '../utils/notifications';
 import { APP_BUILD, APP_VERSION } from '../version';
 
 interface SecurityModalProps {
@@ -39,6 +41,11 @@ export function SecurityModal({ onClose }: SecurityModalProps) {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<AppVersionDTO | null>(null);
   const [upToDate, setUpToDate] = useState(false);
+  const [notifStatus, setNotifStatus] = useState<NotificationPermissionState>('prompt');
+
+  useEffect(() => {
+    void notifications.getPermissionStatus().then(setNotifStatus);
+  }, []);
 
   if (!user || !localIdentity) return null;
 
@@ -96,6 +103,22 @@ export function SecurityModal({ onClose }: SecurityModalProps) {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleRequestNotif = async () => {
+    const next = await notifications.requestPermission(true);
+    setNotifStatus(next);
+    if (next === 'granted') {
+      toast.success('系统通知已开启');
+      await notifications.notify('CipherRoom', '系统通知已开启，您将及时收到新消息提醒', 'test', true);
+    } else if (next === 'denied') {
+      toast.warning('系统通知权限被拒绝，请在系统设置中手动开启');
+    }
+  };
+
+  const handleTestNotif = async () => {
+    await notifications.notify('CipherRoom 测试通知', '系统通知工作正常', 'test', true);
+    toast.success('已发送测试通知');
   };
 
   const handleCheckUpdate = async () => {
@@ -280,6 +303,43 @@ export function SecurityModal({ onClose }: SecurityModalProps) {
               {submitting ? '保存中...' : '更新恢复口令'}
             </button>
           </form>
+
+          <div className="divider-line" />
+
+          <div className="version-update-box">
+            <div className="version-row">
+              <span className="muted-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Bell size={13} />
+                <span>
+                  系统通知：
+                  {notifStatus === 'granted'
+                    ? '已开启'
+                    : notifStatus === 'denied'
+                      ? '已被拒绝（请到系统设置开启）'
+                      : notifStatus === 'unsupported'
+                        ? '当前环境不支持'
+                        : '未开启'}
+                </span>
+              </span>
+              {notifStatus === 'granted' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => void handleTestNotif()}
+                >
+                  发送测试通知
+                </button>
+              ) : notifStatus !== 'unsupported' ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-xs"
+                  onClick={() => void handleRequestNotif()}
+                >
+                  开启通知
+                </button>
+              ) : null}
+            </div>
+          </div>
 
           <div className="divider-line" />
 

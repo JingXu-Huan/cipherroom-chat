@@ -89,10 +89,22 @@ export function App() {
   const isUnlocked = Boolean(user && keyStatus === 'unlocked');
 
   useEffect(() => {
-    if (isUnlocked) {
-      void notifications.requestPermission();
-    }
-  }, [isUnlocked]);
+    if (!isUnlocked) return;
+    void notifications.requestPermission();
+    let cleanup: (() => void) | undefined;
+    void notifications
+      .registerClickHandler((convId) => {
+        setSection('chats');
+        setMobileShowChat(true);
+        void selectConversation(convId);
+      })
+      .then((fn) => {
+        cleanup = fn;
+      });
+    return () => {
+      cleanup?.();
+    };
+  }, [isUnlocked, selectConversation]);
 
   useEffect(() => {
     if (!isUnlocked) {

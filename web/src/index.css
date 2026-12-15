@@ -2711,6 +2711,19 @@ textarea.text-input {
   color: var(--text-primary);
 }
 
+.remark-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.remark-input {
+  flex: 1;
+  min-width: 120px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
 .version-update-box {
   display: flex;
   flex-direction: column;

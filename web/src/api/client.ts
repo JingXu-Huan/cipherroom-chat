@@ -347,6 +347,14 @@ export const apiClient = {
     return request<{ friends: FriendDTO[] }>('GET', '/friends');
   },
 
+  setFriendRemark(friendId: string, remark: string): Promise<{ remark: string }> {
+    return request<{ remark: string }>(
+      'PUT',
+      `/friends/${encodeURIComponent(friendId)}/remark`,
+      { remark }
+    );
+  },
+
   removeFriend(friendId: string): Promise<{ ok: boolean }> {
     return request<{ ok: boolean }>(
       'DELETE',

@@ -182,6 +182,29 @@ func (r *Repository) ListConversationSummariesForUser(ctx context.Context, userI
 	}
 	_ = fRows.Close()
 
+	// Load per-user friend remarks for direct conversation peer display.
+	remarkMap := make(map[string]string)
+	rRows, err := r.store.Read.QueryContext(ctx, `
+		SELECT friend_id, remark FROM friend_remarks WHERE user_id = ?`,
+		userID,
+	)
+	if err != nil {
+		return nil, domain.ErrInternal(fmt.Errorf("list friend remarks for summaries: %w", err))
+	}
+	for rRows.Next() {
+		var fid, remark string
+		if err := rRows.Scan(&fid, &remark); err != nil {
+			_ = rRows.Close()
+			return nil, domain.ErrInternal(fmt.Errorf("scan friend remark for summaries: %w", err))
+		}
+		remarkMap[fid] = remark
+	}
+	if err := rRows.Err(); err != nil {
+		_ = rRows.Close()
+		return nil, domain.ErrInternal(fmt.Errorf("iterate friend remarks for summaries: %w", err))
+	}
+	_ = rRows.Close()
+
 	// Batch load all conversation members + basic user info.
 	convArgs := make([]any, len(convIDs))
 	for i, id := range convIDs {
@@ -231,6 +254,7 @@ func (r *Repository) ListConversationSummariesForUser(ctx context.Context, userI
 				UserID:      uid,
 				Username:    username,
 				DisplayName: displayName,
+				Remark:      remarkMap[uid],
 				Status:      status,
 				IsFriend:    friendSet[uid],
 			}

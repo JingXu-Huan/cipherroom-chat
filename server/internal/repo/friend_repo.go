@@ -307,7 +307,7 @@ func (r *Repository) UpdateFriendRequestStatus(ctx context.Context, reqID, statu
 // ListFriends returns all current friends of userID along with each pair's direct conversation ID.
 func (r *Repository) ListFriends(ctx context.Context, userID string) ([]domain.FriendDTO, error) {
 	const q = `
-		SELECT u.id, u.username, u.display_name, u.status, COALESCE(c.id, ''), f.created_at_ms
+		SELECT u.id, u.username, u.display_name, COALESCE(fr.remark, ''), u.status, COALESCE(c.id, ''), f.created_at_ms
 		FROM (
 			SELECT user_low_id, user_high_id, user_high_id AS friend_id, created_at_ms
 			FROM friendships
@@ -318,10 +318,11 @@ func (r *Repository) ListFriends(ctx context.Context, userID string) ([]domain.F
 			WHERE user_high_id = ?
 		) f
 		JOIN users u ON u.id = f.friend_id
+		LEFT JOIN friend_remarks fr ON fr.user_id = ? AND fr.friend_id = u.id
 		LEFT JOIN conversations c ON c.direct_key = ('dm:' || f.user_low_id || ':' || f.user_high_id)
 		ORDER BY f.created_at_ms DESC, u.id ASC`
 
-	rows, err := r.store.Read.QueryContext(ctx, q, userID, userID)
+	rows, err := r.store.Read.QueryContext(ctx, q, userID, userID, userID)
 	if err != nil {
 		return nil, domain.ErrInternal(fmt.Errorf("list friends: %w", err))
 	}
@@ -334,6 +335,7 @@ func (r *Repository) ListFriends(ctx context.Context, userID string) ([]domain.F
 			&f.UserID,
 			&f.Username,
 			&f.DisplayName,
+			&f.Remark,
 			&f.Status,
 			&f.ConversationID,
 			&f.CreatedAtMs,
@@ -346,6 +348,45 @@ func (r *Repository) ListFriends(ctx context.Context, userID string) ([]domain.F
 		return nil, domain.ErrInternal(fmt.Errorf("iterate friends: %w", err))
 	}
 	return friends, nil
+}
+
+// SetFriendRemark creates, updates, or clears userID's private remark for friendID.
+func (r *Repository) SetFriendRemark(ctx context.Context, userID, friendID, remark string, nowMs int64) error {
+	low, high := domain.CanonicalPair(userID, friendID)
+	return r.store.WithWriteTx(ctx, func(tx *sql.Tx) error {
+		var exists int
+		if err := tx.QueryRowContext(
+			ctx,
+			`SELECT EXISTS(SELECT 1 FROM friendships WHERE user_low_id = ? AND user_high_id = ?)`,
+			low, high,
+		).Scan(&exists); err != nil {
+			return domain.ErrInternal(fmt.Errorf("check friendship for remark: %w", err))
+		}
+		if exists == 0 {
+			return domain.NewAppError(403, domain.CodeNotFriends, "双方不是好友关系，无法设置备注")
+		}
+		if remark == "" {
+			if _, err := tx.ExecContext(
+				ctx,
+				`DELETE FROM friend_remarks WHERE user_id = ? AND friend_id = ?`,
+				userID, friendID,
+			); err != nil {
+				return domain.ErrInternal(fmt.Errorf("delete friend remark: %w", err))
+			}
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO friend_remarks (user_id, friend_id, remark, updated_at_ms)
+			VALUES (?, ?, ?, ?)
+			ON CONFLICT(user_id, friend_id) DO UPDATE SET
+				remark = excluded.remark,
+				updated_at_ms = excluded.updated_at_ms`,
+			userID, friendID, remark, nowMs,
+		); err != nil {
+			return domain.ErrInternal(fmt.Errorf("upsert friend remark: %w", err))
+		}
+		return nil
+	})
 }
 
 // DeleteFriendship removes the friendship between userA and userB and returns their direct conversation ID if it exists.

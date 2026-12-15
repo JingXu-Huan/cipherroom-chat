@@ -4,6 +4,8 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 let permissionRequested = false;
 let nextNotificationId = 1000;
 
+export type NotificationPermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported';
+
 async function ensureNativeChannel(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {
@@ -11,7 +13,7 @@ async function ensureNativeChannel(): Promise<void> {
       id: 'cipherroom_messages',
       name: '聊天消息通知',
       description: '接收新消息与好友申请提醒',
-      importance: 4,
+      importance: 5,
       visibility: 1,
     });
   } catch {
@@ -20,8 +22,29 @@ async function ensureNativeChannel(): Promise<void> {
 }
 
 export const notifications = {
-  async requestPermission(): Promise<void> {
-    if (permissionRequested) return;
+  async getPermissionStatus(): Promise<NotificationPermissionState> {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const status = await LocalNotifications.checkPermissions();
+        if (status.display === 'granted') return 'granted';
+        if (status.display === 'denied') return 'denied';
+        return 'prompt';
+      } catch {
+        return 'unsupported';
+      }
+    }
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'granted') return 'granted';
+      if (Notification.permission === 'denied') return 'denied';
+      return 'prompt';
+    }
+    return 'unsupported';
+  },
+
+  async requestPermission(force = false): Promise<NotificationPermissionState> {
+    if (permissionRequested && !force) {
+      return this.getPermissionStatus();
+    }
     permissionRequested = true;
 
     if (Capacitor.isNativePlatform()) {
@@ -34,7 +57,7 @@ export const notifications = {
       } catch {
         // Ignore permission errors
       }
-      return;
+      return this.getPermissionStatus();
     }
 
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -45,10 +68,36 @@ export const notifications = {
       } catch {
         // Ignore browser permission errors
       }
+      return this.getPermissionStatus();
+    }
+    return 'unsupported';
+  },
+
+  async registerClickHandler(
+    onOpenConversation: (conversationId: string) => void
+  ): Promise<() => void> {
+    if (!Capacitor.isNativePlatform()) {
+      return () => {};
+    }
+    try {
+      const handle = await LocalNotifications.addListener(
+        'localNotificationActionPerformed',
+        (event) => {
+          const tag = event.notification?.extra?.tag;
+          if (typeof tag === 'string' && tag && tag !== 'friend_request' && tag !== 'friend_accepted' && tag !== 'test') {
+            onOpenConversation(tag);
+          }
+        }
+      );
+      return () => {
+        void handle.remove();
+      };
+    } catch {
+      return () => {};
     }
   },
 
-  async notify(title: string, body: string, tag?: string): Promise<void> {
+  async notify(title: string, body: string, tag?: string, forceShow = false): Promise<void> {
     const cleanTitle = title.trim() || 'CipherRoom';
     const cleanBody = body.trim() || '收到一条新消息';
 
@@ -56,6 +105,7 @@ export const notifications = {
       try {
         const perm = await LocalNotifications.checkPermissions();
         if (perm.display !== 'granted') return;
+        await ensureNativeChannel();
         const id = nextNotificationId++;
         if (nextNotificationId > 2_000_000_000) {
           nextNotificationId = 1000;
@@ -81,8 +131,7 @@ export const notifications = {
       typeof window !== 'undefined' &&
       'Notification' in window &&
       Notification.permission === 'granted' &&
-      typeof document !== 'undefined' &&
-      document.hidden
+      (forceShow || (typeof document !== 'undefined' && document.hidden))
     ) {
       try {
         const n = new Notification(cleanTitle, { body: cleanBody, tag });

@@ -135,6 +135,7 @@ interface ChatState {
     action: 'accept' | 'reject' | 'cancel'
   ) => Promise<string | undefined>;
   removeFriend: (friendId: string) => Promise<void>;
+  updateFriendRemark: (friendId: string, remark: string) => Promise<void>;
 
   handleWsFrame: (frame: WsFrame) => Promise<void>;
   syncAfterReconnect: () => Promise<void>;
@@ -1680,6 +1681,22 @@ export const useChatStore = create<ChatState>((set, get) => {
       toast.info('已解除好友关系（历史记录保留只读）');
     },
 
+    updateFriendRemark: async (friendId, remark) => {
+      const res = await apiClient.setFriendRemark(friendId, remark);
+      const nextRemark = res.remark ?? '';
+      set((state) => ({
+        friends: state.friends.map((f) =>
+          f.user_id === friendId ? { ...f, remark: nextRemark } : f
+        ),
+        conversations: state.conversations.map((c) =>
+          c.type === 'direct' && c.peer?.user_id === friendId
+            ? { ...c, peer: { ...c.peer, remark: nextRemark } }
+            : c
+        ),
+      }));
+      toast.success(nextRemark ? '好友备注已更新' : '已清除好友备注');
+    },
+
     handleWsFrame: async (frame: WsFrame) => {
       const payload = asRecord(frame.payload);
       const myId = useAuthStore.getState().user?.id;
@@ -1756,7 +1773,10 @@ export const useChatStore = create<ChatState>((set, get) => {
               const convTitle =
                 conv.type === 'group'
                   ? conv.group?.name || '群聊消息'
-                  : conv.peer?.display_name || conv.peer?.username || '新消息';
+                  : conv.peer?.remark ||
+                    conv.peer?.display_name ||
+                    conv.peer?.username ||
+                    '新消息';
               const bodyText =
                 decrypted.plaintext ??
                 (decrypted.status === 'recalled' ? '对方撤回了一条消息' : '收到一条加密消息');

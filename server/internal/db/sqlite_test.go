@@ -127,8 +127,8 @@ func TestOpenWALAndMigrationsIdempotent(t *testing.T) {
 	if err := store2.Read.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil {
 		t.Fatalf("count schema_migrations: %v", err)
 	}
-	if migCount != 1 {
-		t.Fatalf("expected 1 applied migration, got %d", migCount)
+	if migCount != 2 {
+		t.Fatalf("expected 2 applied migrations, got %d", migCount)
 	}
 }
 

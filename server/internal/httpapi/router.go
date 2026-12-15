@@ -43,6 +43,7 @@ func NewRouter(app *service.App) http.Handler {
 	mux.HandleFunc("GET /api/v1/friends/requests", requireAuth(app, s.handleListFriendRequests))
 	mux.HandleFunc("POST /api/v1/friends/requests/{id}/respond", requireAuth(app, s.handleRespondFriendRequest))
 	mux.HandleFunc("GET /api/v1/friends", requireAuth(app, s.handleListFriends))
+	mux.HandleFunc("PUT /api/v1/friends/{friend_id}/remark", requireAuth(app, s.handleSetFriendRemark))
 	mux.HandleFunc("DELETE /api/v1/friends/{friend_id}", requireAuth(app, s.handleRemoveFriend))
 
 	// 3.4 Groups & epoch group keys

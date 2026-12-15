@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"chat-server/internal/domain"
 )
@@ -275,4 +276,23 @@ func (s *FriendService) RemoveFriend(ctx context.Context, actor *domain.User, fr
 		},
 	})
 	return nil
+}
+
+// SetFriendRemark sets or clears actor's private remark for a friend.
+func (s *FriendService) SetFriendRemark(ctx context.Context, actor *domain.User, friendID, remark string) (string, error) {
+	if err := requireKeyInitialized(actor); err != nil {
+		return "", err
+	}
+	friendID = strings.TrimSpace(friendID)
+	if friendID == "" || friendID == actor.ID {
+		return "", domain.ErrInvalidArgument("无效的好友 ID")
+	}
+	remark = strings.TrimSpace(remark)
+	if utf8.RuneCountInString(remark) > 40 {
+		return "", domain.ErrInvalidArgument("好友备注长度不能超过 40 个字符")
+	}
+	if err := s.d.Repo.SetFriendRemark(ctx, actor.ID, friendID, remark, s.d.Clock.NowMs()); err != nil {
+		return "", err
+	}
+	return remark, nil
 }

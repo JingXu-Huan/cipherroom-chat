@@ -86,6 +86,7 @@ export interface FriendDTO {
   user_id: string;
   username: string;
   display_name: string;
+  remark?: string;
   status: 'active' | 'banned';
   conversation_id: string;
   created_at_ms: number;
@@ -183,6 +184,7 @@ export interface ConversationPeerDTO {
   user_id: string;
   username: string;
   display_name: string;
+  remark?: string;
   status: 'active' | 'banned';
   is_friend: boolean;
 }

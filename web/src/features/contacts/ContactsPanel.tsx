@@ -3,6 +3,7 @@ import {
   Ban,
   Check,
   MessageSquare,
+  Pencil,
   Search,
   UserCheck,
   UserMinus,
@@ -32,6 +33,7 @@ export function ContactsPanel({
   const sendFriendRequest = useChatStore((s) => s.sendFriendRequest);
   const respondFriendRequest = useChatStore((s) => s.respondFriendRequest);
   const removeFriend = useChatStore((s) => s.removeFriend);
+  const updateFriendRemark = useChatStore((s) => s.updateFriendRemark);
 
   const [lookupInput, setLookupInput] = useState('');
   const [lookingUp, setLookingUp] = useState(false);
@@ -42,6 +44,9 @@ export function ContactsPanel({
 
   const [busyReqId, setBusyReqId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [editingRemarkId, setEditingRemarkId] = useState<string | null>(null);
+  const [remarkDraft, setRemarkDraft] = useState('');
+  const [savingRemark, setSavingRemark] = useState(false);
   const [friendFilter, setFriendFilter] = useState('');
   const [requestTab, setRequestTab] = useState<'incoming' | 'outgoing'>('incoming');
 
@@ -54,9 +59,22 @@ export function ContactsPanel({
     return friends.filter(
       (f) =>
         f.username.toLowerCase().includes(q) ||
-        (f.display_name ?? '').toLowerCase().includes(q)
+        (f.display_name ?? '').toLowerCase().includes(q) ||
+        (f.remark ?? '').toLowerCase().includes(q)
     );
   }, [friends, friendFilter]);
+
+  const handleSaveRemark = async (friendId: string) => {
+    setSavingRemark(true);
+    try {
+      await updateFriendRemark(friendId, remarkDraft);
+      setEditingRemarkId(null);
+    } catch (err: unknown) {
+      toast.error(formatErrorMessage(err, '保存备注失败'));
+    } finally {
+      setSavingRemark(false);
+    }
+  };
 
   const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,22 +195,64 @@ export function ContactsPanel({
                 {filteredFriends.map((friend) => (
                   <div key={friend.user_id} className="contacts-clean-row">
                     <Avatar
-                      name={friend.display_name || friend.username}
+                      name={friend.remark || friend.display_name || friend.username}
                       seed={friend.user_id}
                       banned={friend.status === 'banned'}
                     />
                     <div className="friend-info">
-                      <div className="friend-name-line">
-                        <span className="friend-name">
-                          {friend.display_name || friend.username}
-                        </span>
-                        {friend.status === 'banned' && (
-                          <span className="mini-tag tag-danger">
-                            <Ban size={10} /> 已封禁
-                          </span>
-                        )}
-                      </div>
-                      <div className="friend-sub">@{friend.username}</div>
+                      {editingRemarkId === friend.user_id ? (
+                        <form
+                          className="remark-edit-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handleSaveRemark(friend.user_id);
+                          }}
+                        >
+                          <input
+                            type="text"
+                            className="text-input remark-input"
+                            placeholder="输入好友备注（留空清除）"
+                            maxLength={40}
+                            value={remarkDraft}
+                            onChange={(e) => setRemarkDraft(e.target.value)}
+                            disabled={savingRemark}
+                            autoFocus
+                          />
+                          <button
+                            type="submit"
+                            className="btn btn-primary btn-xs"
+                            disabled={savingRemark}
+                          >
+                            保存
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => setEditingRemarkId(null)}
+                            disabled={savingRemark}
+                          >
+                            取消
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="friend-name-line">
+                            <span className="friend-name">
+                              {friend.remark || friend.display_name || friend.username}
+                            </span>
+                            {friend.status === 'banned' && (
+                              <span className="mini-tag tag-danger">
+                                <Ban size={10} /> 已封禁
+                              </span>
+                            )}
+                          </div>
+                          <div className="friend-sub">
+                            {friend.remark
+                              ? `${friend.display_name || friend.username} · @${friend.username}`
+                              : `@${friend.username}`}
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="friend-actions">
@@ -203,6 +263,20 @@ export function ContactsPanel({
                       >
                         <MessageSquare size={13} />
                         <span>发消息</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="icon-btn icon-btn-sm"
+                        onClick={() => {
+                          setConfirmRemoveId(null);
+                          setEditingRemarkId(friend.user_id);
+                          setRemarkDraft(friend.remark ?? '');
+                        }}
+                        title="设置备注"
+                        aria-label="设置备注"
+                      >
+                        <Pencil size={14} />
                       </button>
 
                       {confirmRemoveId === friend.user_id ? (

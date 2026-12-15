@@ -177,6 +177,7 @@ type FriendDTO struct {
 	UserID         string `json:"user_id"`
 	Username       string `json:"username"`
 	DisplayName    string `json:"display_name"`
+	Remark         string `json:"remark"`
 	Status         string `json:"status"`
 	ConversationID string `json:"conversation_id"`
 	CreatedAtMs    int64  `json:"created_at_ms"`
@@ -381,6 +382,7 @@ type ConversationPeerDTO struct {
 	UserID      string `json:"user_id"`
 	Username    string `json:"username"`
 	DisplayName string `json:"display_name"`
+	Remark      string `json:"remark"`
 	Status      string `json:"status"`
 	IsFriend    bool   `json:"is_friend"`
 }

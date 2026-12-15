@@ -61,7 +61,7 @@ export function ConversationList({
     return conversations.filter((conv) => {
       const title =
         conv.type === 'direct'
-          ? `${conv.peer?.display_name ?? ''} ${conv.peer?.username ?? ''}`
+          ? `${conv.peer?.remark ?? ''} ${conv.peer?.display_name ?? ''} ${conv.peer?.username ?? ''}`
           : conv.group?.name ?? '';
       const preview = conversationPreviews[conv.id]?.text ?? '';
       return title.toLowerCase().includes(q) || preview.toLowerCase().includes(q);
@@ -159,7 +159,10 @@ export function ConversationList({
             const isGroup = conv.type === 'group';
             const title = isGroup
               ? conv.group?.name ?? '未命名群组'
-              : conv.peer?.display_name || conv.peer?.username || '未知用户';
+              : conv.peer?.remark ||
+                conv.peer?.display_name ||
+                conv.peer?.username ||
+                '未知用户';
             const isBanned =
               (isGroup && conv.group?.status === 'banned') ||
               (!isGroup && conv.peer?.status === 'banned');

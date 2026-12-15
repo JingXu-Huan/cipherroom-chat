@@ -129,7 +129,7 @@ export function ChatPanel({ onOpenGroupDrawer, onMobileBack }: ChatPanelProps) {
   const isGroup = conv.type === 'group';
   const title = isGroup
     ? conv.group?.name ?? '未命名群组'
-    : conv.peer?.display_name || conv.peer?.username || '未知用户';
+    : conv.peer?.remark || conv.peer?.display_name || conv.peer?.username || '未知用户';
 
   const isGroupBanned = isGroup && conv.group?.status === 'banned';
   const isGroupDisbanded = isGroup && conv.group?.status === 'disbanded';
@@ -162,7 +162,7 @@ export function ChatPanel({ onOpenGroupDrawer, onMobileBack }: ChatPanelProps) {
   const getSenderName = (senderId: string): string => {
     if (senderId === user.id) return user.display_name || user.username;
     if (!isGroup && conv.peer && conv.peer.user_id === senderId) {
-      return conv.peer.display_name || conv.peer.username;
+      return conv.peer.remark || conv.peer.display_name || conv.peer.username;
     }
     const profile = userProfiles[senderId];
     return profile ? profile.display_name || profile.username : senderId.slice(0, 8);
