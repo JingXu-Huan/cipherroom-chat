@@ -138,7 +138,7 @@ func apiSecurityMiddleware(cfg *config.Config, next http.Handler) http.Handler {
 		// 2. Handle CORS preflight cleanly.
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Requested-With")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Requested-With, Authorization")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -175,14 +175,29 @@ func isOriginAllowed(cfg *config.Config, r *http.Request, origin string) bool {
 	return u.Host != "" && strings.EqualFold(u.Host, r.Host)
 }
 
+func extractSessionToken(r *http.Request) string {
+	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
+	if len(authHeader) > 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
+		if tok := strings.TrimSpace(authHeader[7:]); tok != "" {
+			return tok
+		}
+	}
+	if cookie, err := r.Cookie(SessionCookieName); err == nil {
+		if tok := strings.TrimSpace(cookie.Value); tok != "" {
+			return tok
+		}
+	}
+	return ""
+}
+
 func requireAuth(app *service.App, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		cookie, err := r.Cookie(SessionCookieName)
-		if err != nil || strings.TrimSpace(cookie.Value) == "" {
+		token := extractSessionToken(r)
+		if token == "" {
 			writeError(w, domain.ErrUnauthorized("未登录或会话已失效"))
 			return
 		}
-		user, sess, err := app.Auth.AuthenticateSession(r.Context(), cookie.Value)
+		user, sess, err := app.Auth.AuthenticateSession(r.Context(), token)
 		if err != nil {
 			writeError(w, err)
 			return

@@ -17,6 +17,7 @@ import type {
 import { cryptoService, validateMessageBody } from '../crypto';
 import { localStorageService } from '../storage';
 import { generateUuid } from '../utils/format';
+import { notifications } from '../utils/notifications';
 import { sound } from '../utils/sound';
 import { wsClient, type WsConnectionStatus } from '../ws/client';
 import { useAuthStore } from './useAuthStore';
@@ -1750,6 +1751,17 @@ export const useChatStore = create<ChatState>((set, get) => {
             if (isActive) {
               get().reportRead(conv.id, rawMsg.seq);
             }
+            const isHidden = typeof document !== 'undefined' && document.hidden;
+            if (!isActive || isHidden) {
+              const convTitle =
+                conv.type === 'group'
+                  ? conv.group?.name || '群聊消息'
+                  : conv.peer?.display_name || conv.peer?.username || '新消息';
+              const bodyText =
+                decrypted.plaintext ??
+                (decrypted.status === 'recalled' ? '对方撤回了一条消息' : '收到一条加密消息');
+              void notifications.notify(convTitle, bodyText, conv.id);
+            }
           }
           break;
         }
@@ -1758,6 +1770,9 @@ export const useChatStore = create<ChatState>((set, get) => {
           await get().refreshFriendsAndRequests();
           sound.playNotify();
           toast.info('收到一条新的好友申请');
+          if (typeof document !== 'undefined' && document.hidden) {
+            void notifications.notify('新的好友申请', '有人请求添加您为好友', 'friend_request');
+          }
           break;
         }
 
@@ -1768,6 +1783,9 @@ export const useChatStore = create<ChatState>((set, get) => {
           ]);
           sound.playNotify();
           toast.success('好友申请已通过，现在可以开始端到端加密聊天');
+          if (typeof document !== 'undefined' && document.hidden) {
+            void notifications.notify('好友申请已通过', '现在可以开始端到端加密聊天', 'friend_accepted');
+          }
           break;
         }
 

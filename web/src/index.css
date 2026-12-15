@@ -2706,6 +2706,67 @@ textarea.text-input {
   color: var(--text-primary);
 }
 
+.version-update-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.update-available-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--tg-blue-soft);
+  border: 1px solid rgba(51, 144, 236, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.update-available-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tg-blue);
+}
+.update-banner {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  width: min(440px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: panel-fade-in 0.22s var(--ease-spring) both;
+}
+.update-banner-info {
+  flex: 1;
+  min-width: 0;
+}
+.update-banner-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.update-banner-notes {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 900px) {
   .contacts-grid,

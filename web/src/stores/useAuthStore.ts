@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiClient, formatErrorMessage, isApiError } from '../api/client';
+import { apiClient, formatErrorMessage, isApiError, setSessionToken } from '../api/client';
 import type { UserDTO } from '../api/types';
 import { cryptoService } from '../crypto';
 import type { LocalIdentityKeys } from '../crypto/types';
@@ -158,6 +158,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         localIdentity: null,
         authLoading: false,
       });
+      setSessionToken(null);
     }
   },
 
@@ -186,7 +187,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     onStageChange?.('正在提交注册信息...');
-    const { user } = await apiClient.register({
+    const { user, session_token } = await apiClient.register({
       username: username.trim(),
       display_name: displayName.trim() || username.trim(),
       auth_salt_b64: authSaltB64,
@@ -196,6 +197,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       pow_nonce: powNonce,
       website,
     });
+    if (session_token) {
+      setSessionToken(session_token);
+    }
 
     set({
       user,
@@ -245,13 +249,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       onStageChange?.('正在验证身份...');
-      const { user, has_key_backup } = await apiClient.login({
+      const { user, has_key_backup, session_token } = await apiClient.login({
         username: cleanUsername,
         auth_verifier_b64: authVerifierB64,
         challenge_id: challengeId,
         captcha_answer: captchaAnswer?.trim(),
         pow_nonce: powNonce,
       });
+      if (session_token) {
+        setSessionToken(session_token);
+      }
 
       const { keyStatus, localIdentity } = await resolveKeyStateForUser(user);
       set({
@@ -444,6 +451,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch {
       // Ignore network/401 errors during logout
     }
+    setSessionToken(null);
     if (clearLocalKeys && currentUser) {
       try {
         await localStorageService.clearUserSessionData(currentUser.id);
@@ -461,6 +469,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   handleForceDisconnect: (reason: string, detail: string) => {
     wsClient.disconnect();
+    setSessionToken(null);
     const isBanned = reason === 'user_banned';
     set({
       user: null,

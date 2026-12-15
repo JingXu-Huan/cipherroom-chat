@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.0",
     "@noble/curves": "^1.8.1",
     "@noble/hashes": "^1.7.1",
     "lucide-react": "^0.475.0",

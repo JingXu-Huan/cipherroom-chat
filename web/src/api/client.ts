@@ -83,6 +83,13 @@ export function formatErrorMessage(err: unknown, fallback = '操作失败，请�
   return fallback;
 }
 
+export interface AppVersionDTO {
+  version: string;
+  build: number;
+  apk_url: string;
+  notes?: string;
+}
+
 export interface RegisterRequest {
   username: string;
   display_name: string;
@@ -146,6 +153,28 @@ export interface SendMessageRequest {
 
 export const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/+$/, '');
 const API_BASE = `${API_ORIGIN}/api/v1`;
+const SESSION_TOKEN_STORAGE_KEY = 'cipherroom_session_token';
+
+export function getSessionToken(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(SESSION_TOKEN_STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function setSessionToken(token: string | null): void {
+  try {
+    if (!globalThis.localStorage) return;
+    if (token) {
+      globalThis.localStorage.setItem(SESSION_TOKEN_STORAGE_KEY, token);
+    } else {
+      globalThis.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota/access errors
+  }
+}
 
 async function request<T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -155,6 +184,10 @@ async function request<T>(
   const headers: Record<string, string> = {
     'X-Requested-With': 'XMLHttpRequest',
   };
+  const token = getSessionToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
   const init: RequestInit = {
     method,
     credentials: 'include',
@@ -211,6 +244,10 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 }
 
 export const apiClient = {
+  getAppVersion(): Promise<AppVersionDTO> {
+    return request<AppVersionDTO>('GET', '/app/version');
+  },
+
   // 3.1 认证与反爬
   getChallenge(): Promise<ChallengeDTO> {
     return request<ChallengeDTO>('POST', '/auth/challenge', {});
@@ -220,12 +257,12 @@ export const apiClient = {
     return request<AuthParamsDTO>('POST', '/auth/params', { username });
   },
 
-  register(payload: RegisterRequest): Promise<{ user: UserDTO }> {
-    return request<{ user: UserDTO }>('POST', '/auth/register', payload);
+  register(payload: RegisterRequest): Promise<{ user: UserDTO; session_token?: string }> {
+    return request<{ user: UserDTO; session_token?: string }>('POST', '/auth/register', payload);
   },
 
-  login(payload: LoginRequest): Promise<{ user: UserDTO; has_key_backup: boolean }> {
-    return request<{ user: UserDTO; has_key_backup: boolean }>('POST', '/auth/login', payload);
+  login(payload: LoginRequest): Promise<{ user: UserDTO; has_key_backup: boolean; session_token?: string }> {
+    return request<{ user: UserDTO; has_key_backup: boolean; session_token?: string }>('POST', '/auth/login', payload);
   },
 
   logout(): Promise<{ ok: boolean }> {

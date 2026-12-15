@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
+  Download,
   MessageSquare,
   ShieldAlert,
   ShieldCheck,
@@ -8,8 +10,12 @@ import {
   VolumeX,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
+import { apiClient, type AppVersionDTO } from './api/client';
+import { notifications } from './utils/notifications';
 import { sound } from './utils/sound';
+import { APP_BUILD } from './version';
 import { Avatar } from './components/Avatar';
 import { SecurityModal } from './components/SecurityModal';
 import { ToastContainer } from './components/Toast';
@@ -54,6 +60,7 @@ export function App() {
   const [drawerGroupId, setDrawerGroupId] = useState<string | null>(null);
   const [showSecurityModal, setShowSecurityModal] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => sound.isEnabled());
+  const [availableUpdate, setAvailableUpdate] = useState<AppVersionDTO | null>(null);
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -63,9 +70,27 @@ export function App() {
 
   useEffect(() => {
     void checkSession();
+    if (Capacitor.isNativePlatform()) {
+      void apiClient
+        .getAppVersion()
+        .then((info) => {
+          if (info && info.build > APP_BUILD && info.apk_url) {
+            setAvailableUpdate(info);
+          }
+        })
+        .catch(() => {
+          // Ignore silent background update check failure
+        });
+    }
   }, [checkSession]);
 
   const isUnlocked = Boolean(user && keyStatus === 'unlocked');
+
+  useEffect(() => {
+    if (isUnlocked) {
+      void notifications.requestPermission();
+    }
+  }, [isUnlocked]);
 
   useEffect(() => {
     if (!isUnlocked) {
@@ -346,6 +371,36 @@ export function App() {
 
       {showSecurityModal && (
         <SecurityModal onClose={() => setShowSecurityModal(false)} />
+      )}
+
+      {availableUpdate && (
+        <div className="update-banner" role="status">
+          <div className="update-banner-info">
+            <div className="update-banner-title">
+              发现新版本 v{availableUpdate.version}
+            </div>
+            {availableUpdate.notes && (
+              <div className="update-banner-notes">{availableUpdate.notes}</div>
+            )}
+          </div>
+          <a
+            href={availableUpdate.apk_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-primary btn-xs"
+          >
+            <Download size={13} />
+            <span>立即更新</span>
+          </a>
+          <button
+            type="button"
+            className="icon-btn icon-btn-sm"
+            onClick={() => setAvailableUpdate(null)}
+            aria-label="忽略更新提示"
+          >
+            <X size={15} />
+          </button>
+        </div>
       )}
 
       <ToastContainer />

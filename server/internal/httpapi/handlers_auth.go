@@ -71,7 +71,8 @@ func (s *server) handleAuthRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	setSessionCookie(w, s.app.Cfg, rawToken)
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"user": user.ToDTO(),
+		"user":          user.ToDTO(),
+		"session_token": rawToken,
 	})
 }
 
@@ -104,6 +105,7 @@ func (s *server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user":           user.ToDTO(),
 		"has_key_backup": hasBackup,
+		"session_token":  rawToken,
 	})
 }
 
@@ -113,8 +115,8 @@ func (s *server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	if cookie, err := r.Cookie(SessionCookieName); err == nil && cookie.Value != "" {
-		_ = s.app.Auth.Logout(r.Context(), cookie.Value)
+	if token := extractSessionToken(r); token != "" {
+		_ = s.app.Auth.Logout(r.Context(), token)
 	}
 	clearSessionCookie(w, s.app.Cfg)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

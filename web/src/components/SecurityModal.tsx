@@ -2,17 +2,19 @@ import { useState } from 'react';
 import {
   Check,
   Copy,
+  Download,
   KeyRound,
   LogOut,
   RefreshCw,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { formatErrorMessage } from '../api/client';
+import { apiClient, formatErrorMessage, type AppVersionDTO } from '../api/client';
 import { cryptoService } from '../crypto';
 import { useAuthStore } from '../stores/useAuthStore';
 import { toast } from '../stores/useToastStore';
 import { copyToClipboard } from '../utils/format';
+import { APP_BUILD, APP_VERSION } from '../version';
 
 interface SecurityModalProps {
   onClose: () => void;
@@ -34,6 +36,9 @@ export function SecurityModal({ onClose }: SecurityModalProps) {
 
   const [clearLocalOnLogout, setClearLocalOnLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppVersionDTO | null>(null);
+  const [upToDate, setUpToDate] = useState(false);
 
   if (!user || !localIdentity) return null;
 
@@ -90,6 +95,25 @@ export function SecurityModal({ onClose }: SecurityModalProps) {
       setError(formatErrorMessage(err, '更新失败'));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpToDate(false);
+    try {
+      const info = await apiClient.getAppVersion();
+      if (info.build > APP_BUILD && info.apk_url) {
+        setUpdateInfo(info);
+      } else {
+        setUpdateInfo(null);
+        setUpToDate(true);
+        toast.success(`当前已是最新版本 v${APP_VERSION}`);
+      }
+    } catch (err: unknown) {
+      toast.error(formatErrorMessage(err, '检查更新失败'));
+    } finally {
+      setCheckingUpdate(false);
     }
   };
 
@@ -256,6 +280,47 @@ export function SecurityModal({ onClose }: SecurityModalProps) {
               {submitting ? '保存中...' : '更新恢复口令'}
             </button>
           </form>
+
+          <div className="divider-line" />
+
+          <div className="version-update-box">
+            <div className="version-row">
+              <span className="muted-label">
+                当前版本 v{APP_VERSION} (build {APP_BUILD})
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-xs"
+                onClick={() => void handleCheckUpdate()}
+                disabled={checkingUpdate}
+              >
+                <RefreshCw size={12} className={checkingUpdate ? 'spin' : ''} />
+                <span>{checkingUpdate ? '检查中...' : '检查更新'}</span>
+              </button>
+            </div>
+            {upToDate && (
+              <div className="helper-text text-emerald">当前已是最新版本</div>
+            )}
+            {updateInfo && (
+              <div className="update-available-card">
+                <div className="update-available-title">
+                  发现新版本 v{updateInfo.version} (build {updateInfo.build})
+                </div>
+                {updateInfo.notes && (
+                  <div className="helper-text">{updateInfo.notes}</div>
+                )}
+                <a
+                  href={updateInfo.apk_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary btn-xs"
+                >
+                  <Download size={13} />
+                  <span>下载最新 APK</span>
+                </a>
+              </div>
+            )}
+          </div>
 
           <div className="divider-line" />
 

@@ -16,10 +16,12 @@ func NewRouter(app *service.App) http.Handler {
 	s := &server{app: app}
 	mux := http.NewServeMux()
 
-	// Health probe
+	// Health probe & app update metadata
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 	})
+	mux.HandleFunc("GET /api/v1/app/version", s.handleAppVersion)
+	mux.HandleFunc("GET /downloads/CipherRoom.apk", s.handleDownloadAPK)
 
 	// 3.1 Auth & anti-scraping
 	mux.HandleFunc("POST /api/v1/auth/challenge", s.handleAuthChallenge)
