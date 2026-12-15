@@ -10,11 +10,12 @@ async function ensureNativeChannel(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {
     await LocalNotifications.createChannel({
-      id: 'cipherroom_messages',
+      id: 'cipherroom_messages_v2',
       name: '聊天消息通知',
-      description: '接收新消息与好友申请提醒',
+      description: '接收新消息与好友申请提醒（横幅+振动）',
       importance: 5,
       visibility: 1,
+      vibration: true,
     });
   } catch {
     // Ignore channel creation errors on older Android versions
@@ -116,11 +117,14 @@ export const notifications = {
               id,
               title: cleanTitle,
               body: cleanBody,
-              channelId: 'cipherroom_messages',
+              channelId: 'cipherroom_messages_v2',
               extra: tag ? { tag } : undefined,
             },
           ],
         });
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([120, 60, 120]);
+        }
       } catch {
         // Ignore scheduling errors
       }
