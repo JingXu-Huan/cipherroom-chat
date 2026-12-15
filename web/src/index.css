@@ -68,6 +68,11 @@
 
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+html.is-native-android {
+  --safe-top: max(env(safe-area-inset-top, 0px), 30px);
 }
 
 *,
@@ -2841,8 +2846,19 @@ textarea.text-input {
   .app-shell:has(.workspace-chat.mobile-chat-open) .nav-rail {
     display: none;
   }
+  .sidebar-header {
+    padding-top: calc(12px + var(--safe-top));
+  }
   .chat-header {
-    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    padding: calc(8px + var(--safe-top)) 12px 8px;
+  }
+  .contacts-panel,
+  .admin-panel {
+    padding: calc(16px + var(--safe-top)) 14px 24px;
+  }
+  .auth-shell {
+    padding-top: calc(16px + var(--safe-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
   .composer-bar {
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom));

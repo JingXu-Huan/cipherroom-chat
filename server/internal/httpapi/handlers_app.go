@@ -11,9 +11,9 @@ import (
 func (s *server) handleAppVersion(w http.ResponseWriter, r *http.Request) {
 	version := strings.TrimSpace(os.Getenv("CHAT_APP_VERSION"))
 	if version == "" {
-		version = "1.1.0"
+		version = "1.1.1"
 	}
-	build := 2
+	build := 3
 	if rawBuild := strings.TrimSpace(os.Getenv("CHAT_APP_BUILD")); rawBuild != "" {
 		if parsed, err := strconv.Atoi(rawBuild); err == nil && parsed > 0 {
 			build = parsed
@@ -29,7 +29,7 @@ func (s *server) handleAppVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	notes := strings.TrimSpace(os.Getenv("CHAT_APP_RELEASE_NOTES"))
 	if notes == "" {
-		notes = "修复移动端登录会话、新增消息本地通知与应用内检查更新"
+		notes = "修复移动端顶部状态栏遮挡、登录会话、消息通知与应用内检查更新"
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{

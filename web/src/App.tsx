@@ -69,8 +69,10 @@ export function App() {
   };
 
   useEffect(() => {
+    const isNative = Capacitor.isNativePlatform();
+    document.documentElement.classList.toggle('is-native-android', isNative);
     void checkSession();
-    if (Capacitor.isNativePlatform()) {
+    if (isNative) {
       void apiClient
         .getAppVersion()
         .then((info) => {
