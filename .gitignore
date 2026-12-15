@@ -1,0 +1,30 @@
+# Dependencies
+web/node_modules/
+web/dist/
+server/internal/httpapi/webdist/*
+!server/internal/httpapi/webdist/.gitkeep
+
+# Binaries & build outputs
+*.exe
+chat-server
+server/bin/
+
+# Local SQLite database & runtime data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Env files
+.env
+.env.local
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Capacitor generated native project (generated in CI)
+web/android/
+新建文件夹/
