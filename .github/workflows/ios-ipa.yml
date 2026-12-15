@@ -1,0 +1,98 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_origin:
+        description: 'Backend API Origin (e.g. https://3-25-127-16.sslip.io:5173)'
+        required: false
+        default: 'https://3-25-127-16.sslip.io:5173'
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle
+        env:
+          VITE_API_ORIGIN: ${{ github.event.inputs.api_origin || 'https://3-25-127-16.sslip.io:5173' }}
+        run: npm run build
+
+      - name: Initialize Capacitor iOS project
+        run: |
+          if [ ! -d ios ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+
+      - name: Sync iOS version and build number
+        run: |
+          APP_VERSION=$(node -e "const fs=require('fs'); const s=fs.readFileSync('src/version.ts','utf8'); console.log(s.match(/APP_VERSION\s*=\s*'([^']+)'/)[1]);")
+          APP_BUILD=$(node -e "const fs=require('fs'); const s=fs.readFileSync('src/version.ts','utf8'); console.log(s.match(/APP_BUILD\s*=\s*(\d+)/)[1]);")
+          echo "Setting iOS MARKETING_VERSION=$APP_VERSION CURRENT_PROJECT_VERSION=$APP_BUILD"
+          echo "APP_VERSION=$APP_VERSION" >> $GITHUB_ENV
+          echo "APP_BUILD=$APP_BUILD" >> $GITHUB_ENV
+
+      - name: Build unsigned iOS app
+        run: |
+          cd ios/App
+          if [ -d App.xcworkspace ]; then
+            xcodebuild \
+              -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              MARKETING_VERSION="$APP_VERSION" \
+              CURRENT_PROJECT_VERSION="$APP_BUILD" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          else
+            xcodebuild \
+              -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              MARKETING_VERSION="$APP_VERSION" \
+              CURRENT_PROJECT_VERSION="$APP_BUILD" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          fi
+
+      - name: Package unsigned IPA
+        run: |
+          cd ios/App
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "Found app bundle: $APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -y CipherRoom-unsigned.ipa Payload
+          ls -lh CipherRoom-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CipherRoom-ios-unsigned-ipa
+          path: web/ios/App/CipherRoom-unsigned.ipa
+          retention-days: 30

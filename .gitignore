@@ -27,4 +27,5 @@ Thumbs.db
 
 # Capacitor generated native project (generated in CI)
 web/android/
+web/ios/
 新建文件夹/
