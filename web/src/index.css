@@ -2752,11 +2752,12 @@ textarea.text-input {
 }
 .update-banner {
   position: fixed;
-  top: calc(12px + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(12px + var(--safe-top));
+  left: 12px;
+  right: 12px;
+  margin: 0 auto;
   z-index: 95;
-  width: min(440px, calc(100vw - 24px));
+  max-width: 440px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.97);

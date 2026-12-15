@@ -11,9 +11,9 @@ import (
 func (s *server) handleAppVersion(w http.ResponseWriter, r *http.Request) {
 	version := strings.TrimSpace(os.Getenv("CHAT_APP_VERSION"))
 	if version == "" {
-		version = "1.1.2"
+		version = "1.1.3"
 	}
-	build := 4
+	build := 5
 	if rawBuild := strings.TrimSpace(os.Getenv("CHAT_APP_BUILD")); rawBuild != "" {
 		if parsed, err := strconv.Atoi(rawBuild); err == nil && parsed > 0 {
 			build = parsed
@@ -29,7 +29,7 @@ func (s *server) handleAppVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	notes := strings.TrimSpace(os.Getenv("CHAT_APP_RELEASE_NOTES"))
 	if notes == "" {
-		notes = "新增好友备注功能、系统通知点击跳转与通知测试开关"
+		notes = "修复更新提示横幅偏移、同步 Android 版本号并固定签名支持覆盖安装"
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
